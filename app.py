@@ -1,4 +1,5 @@
 import re
+import json
 import datetime
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -6,6 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 import yfinance as yf
 
 # ==========================================
@@ -20,7 +22,6 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    /* 強制 TradingView 暗黑底色（唔設 .streamlit/config.toml 都照樣全黑） */
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         background-color: #0B0E14 !important;
         color: #E2E8F0 !important;
@@ -218,9 +219,51 @@ def get_stock_display_name(ticker, market):
     return HK_NAME_MAP.get(ticker, (ticker.replace(".HK", ""), 100))[0] if market == "HK" else ""
 
 
+def to_tradingview_symbol(ticker, market):
+    """將 Yahoo 代碼轉換成 TradingView Widget 格式"""
+    if market == "HK":
+        num = ticker.replace(".HK", "").lstrip("0") or "0"
+        return f"HKEX:{num}"
+    return ticker.upper()
+
+
 # ==========================================
-# 2. 圖表繪製與全螢幕放大彈窗引擎
+# 2. TradingView 官方圖表 Widget + Plotly 圖表與全螢幕放大彈窗
 # ==========================================
+def render_tradingview_widget(ticker, interval="15m", market="US", height=440, show_side_toolbar=False):
+    """嵌入免費 TradingView 官方進階互動圖表"""
+    tf_map = {"1m": "1", "5m": "5", "15m": "15", "1h": "60"}
+    tv_symbol = to_tradingview_symbol(ticker, market)
+    tv_interval = tf_map.get(interval, "15")
+
+    cfg = {
+        "autosize": True,
+        "symbol": tv_symbol,
+        "interval": tv_interval,
+        "timezone": "Asia/Hong_Kong",
+        "theme": "dark",
+        "style": "1",
+        "locale": "zh_TW",
+        "backgroundColor": "#0B0E14",
+        "gridColor": "rgba(30, 34, 45, 0.5)",
+        "hide_top_toolbar": False,
+        "hide_side_toolbar": not show_side_toolbar,
+        "allow_symbol_change": True,
+        "save_image": False,
+        "calendar": False,
+        "support_host": "https://www.tradingview.com",
+    }
+    html = f"""
+    <div class="tradingview-widget-container" style="height:{height}px; width:100%; border-radius:10px; overflow:hidden; border:1px solid #2A2E39;">
+      <div class="tradingview-widget-container__widget" style="height:100%; width:100%;"></div>
+      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+      {json.dumps(cfg)}
+      </script>
+    </div>
+    """
+    components.html(html, height=height + 6)
+
+
 def make_candle_fig(candles, title="", height=330, unlock_zoom=False):
     fig = go.Figure(data=[go.Candlestick(
         x=[c[0] for c in candles], open=[c[1] for c in candles],
@@ -256,28 +299,42 @@ def open_static_zoom_dialog(fig_dict):
     st.caption("💡 提示：用手指框住 K 線區間即可放大特寫；雙擊圖表可一鍵還原；橫置電話睇會更闊！")
 
 
-@st.dialog("🔍 實時 SMC 全螢幕放大睇圖", width="large")
-def open_live_zoom_dialog(ticker, market, default_tf, default_fvg):
+@st.dialog("📺 TradingView 全螢幕畫線放大模式", width="large")
+def open_tv_zoom_dialog(ticker, market, default_tf):
+    tf_list = ["1m", "5m", "15m", "1h"]
+    c1, c2 = st.columns([1.2, 1.8])
+    dlg_tf = c1.selectbox("時間週期", tf_list, index=tf_list.index(default_tf) if default_tf in tf_list else 2, key="dlg_tv_tf")
+    dlg_tools = c2.checkbox("顯示左側畫線工具列（OB框 / 水平線 / Fib）", value=True, key="dlg_tv_tools")
+    render_tradingview_widget(ticker, dlg_tf, market, height=620, show_side_toolbar=dlg_tools)
+    st.caption("💡 提示：橫置電話會睇得更舒服！左上角可自由切換週期或加指標，左側可即時畫 OB 同 FVG 框。")
+
+
+@st.dialog("🔍 Plotly SMC 全螢幕放大睇圖", width="large")
+def open_live_zoom_dialog(ticker, market, default_tf, default_fvg, default_eth, extra_levels):
     tf_list = ["1m", "5m", "15m", "1h"]
     r1a, r1b = st.columns([1.2, 1.8])
     dlg_tf = r1a.selectbox("時間週期", tf_list, index=tf_list.index(default_tf) if default_tf in tf_list else 2, key="dlg_live_tf")
-    dlg_bars = r1b.slider("🔍 放大視野（顯示最近 K 線支數，越細越放大）", 15, 140, 35, 5, key="dlg_live_bars")
+    dlg_bars = r1b.slider("🔍 放大視野（最近 K 線支數，越細越放大）", 15, 140, 35, 5, key="dlg_live_bars")
 
-    r2a, r2b, r2c = st.columns([1.3, 1, 1])
-    dlg_gesture = r2a.radio("手勢：", ["🔍 框選放大", "✋ 拖移"], horizontal=True, label_visibility="collapsed", key="dlg_live_gest")
+    r2a, r2b, r2c = st.columns([1.2, 1, 1])
+    dlg_gesture = r2a.radio("手勢：", ["🔍 框選", "✋ 拖移"], horizontal=True, label_visibility="collapsed", key="dlg_live_gest")
     dlg_fvg = r2b.checkbox("顯示 FVG", value=default_fvg, key="dlg_live_fvg")
-    dlg_focus = r2c.checkbox("緊貼 K 線高低", value=True, key="dlg_live_focus")
+    dlg_focus = r2c.checkbox("緊貼高低", value=True, key="dlg_live_focus")
+
+    dlg_eth = default_eth
+    if market == "US":
+        dlg_eth = st.toggle("🌙 顯示盤前盤後 (ETH)｜關閉即只睇正股 (RTH)", value=default_eth, key="dlg_live_eth")
     dlg_h = st.select_slider("圖表高度 (px)", options=[460, 560, 680], value=560, key="dlg_live_h")
 
-    df_live = fetch_mtf_bundle(ticker, market).get(dlg_tf, pd.DataFrame())
+    df_live = fetch_mtf_bundle(ticker, market, use_eth=dlg_eth).get(dlg_tf, pd.DataFrame())
     if df_live.empty:
         st.warning(f"暫時未有 {ticker} 嘅 {dlg_tf} 數據，請切換其他時間週期。")
         return
 
     z_fig = build_live_smc_fig(
         df_live, ticker, dlg_tf, market, show_fvg=dlg_fvg, unlock_zoom=True,
-        bars_to_show=dlg_bars, height=dlg_h, dragmode_opt="zoom" if "放大" in dlg_gesture else "pan",
-        focus_candles=dlg_focus,
+        bars_to_show=dlg_bars, height=dlg_h, dragmode_opt="zoom" if "框選" in dlg_gesture else "pan",
+        focus_candles=dlg_focus, use_eth=dlg_eth, extra_levels=extra_levels,
     )
     st.plotly_chart(z_fig, use_container_width=True, config={"displayModeBar": True, "scrollZoom": True, "modeBarButtonsToRemove": ["lasso2d", "select2d"], "displaylogo": False})
     st.caption("💡 提示：拉細滑桿（如 20–30 支）即可超清睇影線 Sweep 同 FVG；雙擊圖表重設視角。")
@@ -598,17 +655,22 @@ def run_smc_heat_screener(tickers_tuple, market="US"):
 
 
 # ==========================================
-# 4. 四週期 (1H / 15M / 5M / 1M) 廣東話 SMC 技術分析與畫圖引擎
+# 4. 四週期 (1H / 15M / 5M / 1M) 支援 RTH/ETH 嘅分析與畫圖引擎
 # ==========================================
 @st.cache_data(ttl=120, show_spinner=False)
-def fetch_mtf_bundle(ticker, market="US"):
+def fetch_mtf_bundle(ticker, market="US", use_eth=False):
+    """並行抓取 1h / 15m / 5m / 1m；美股可按 RTH / ETH 切換，完全對齊 TradingView 切燭時間"""
     specs = {"1h": "1mo", "15m": "5d", "5m": "5d", "1m": "2d"}
+    prepost_flag = (market == "US" and use_eth)
 
     def _one(item):
         tf, prd = item
         try:
-            raw = yf.download(tickers=ticker, period=prd, interval=tf, prepost=(market == "US"), auto_adjust=False, progress=False)
-            return tf, _to_market_tz(_extract_ticker_df(raw, ticker), market)
+            raw = yf.download(tickers=ticker, period=prd, interval=tf, prepost=prepost_flag, auto_adjust=False, progress=False)
+            df = _to_market_tz(_extract_ticker_df(raw, ticker), market)
+            if market == "US" and not use_eth and not df.empty:
+                df = df.between_time("09:30", "15:59")
+            return tf, df
         except Exception:
             return tf, pd.DataFrame()
 
@@ -774,12 +836,16 @@ def synthesize_mtf_verdict(tf_reports, news_report, ccy="$"):
     return "🟡 多空分歧 / 區間震盪（忍手等突破）", "tv-badge-warn", f"大細週期方向唔一致，最易左右捱巴掌！等 15M 掃穿區間高低點（`{ccy}{r15m.get('last_sh', 0):.2f}` / `{ccy}{r15m.get('last_sl', 0):.2f}`）並出明確 CHoCH 先出手。"
 
 
-def build_live_smc_fig(df, ticker, interval, market="US", show_fvg=True, unlock_zoom=False, bars_to_show=60, height=360, dragmode_opt="pan", focus_candles=False):
+def build_live_smc_fig(
+    df, ticker, interval, market="US", show_fvg=True, unlock_zoom=False,
+    bars_to_show=60, height=360, dragmode_opt="pan", focus_candles=False,
+    use_eth=False, extra_levels=None
+):
     if df is None or df.empty:
         return go.Figure()
+    extra_levels = extra_levels or {}
     dates = sorted(set(df.index.date))
     today_bars = df[df.index.date == dates[-1]]
-    sess_bars = today_bars.between_time("09:30", "10:00") if market == "HK" else today_bars.between_time("04:00", "09:29")
     sess_lbl_h, sess_lbl_l = ("ORH", "ORL") if market == "HK" else ("PMH", "PML")
 
     prev_rth = pd.DataFrame()
@@ -798,8 +864,11 @@ def build_live_smc_fig(df, ticker, interval, market="US", show_fvg=True, unlock_
     )])
 
     n, x_end, x_mid = len(plot_df), x_labels[-1], x_labels[max(0, len(plot_df) - max(6, len(plot_df) // 4))]
-    if not prev_rth.empty:
-        pdh, pdl = float(prev_rth["High"].max()), float(prev_rth["Low"].min())
+
+    # PDH / PDL（優先用前一日正股，沒有則由 screener 帶入）
+    pdh = float(prev_rth["High"].max()) if not prev_rth.empty else extra_levels.get("pdh")
+    pdl = float(prev_rth["Low"].min()) if not prev_rth.empty else extra_levels.get("pdl")
+    if pdh is not None and pdl is not None and not np.isnan(pdh) and not np.isnan(pdl):
         eq50 = (pdh + pdl) / 2.0
         fig.add_hline(y=pdh, line=dict(color=BEAR, width=1.4, dash="dash"))
         fig.add_annotation(x=x_end, y=pdh, text=f"PDH {pdh:.2f}", showarrow=False, xanchor="right", yshift=9, font=dict(color=BEAR, size=10))
@@ -808,12 +877,15 @@ def build_live_smc_fig(df, ticker, interval, market="US", show_fvg=True, unlock_
         fig.add_hline(y=eq50, line=dict(color="#94A3B8", width=1.0, dash="dot"))
         fig.add_annotation(x=x_labels[0], y=eq50, text=f"50% {eq50:.2f}", showarrow=False, xanchor="left", yshift=8, font=dict(color="#CBD5E1", size=9))
 
-    if not sess_bars.empty:
-        sh, sl = float(sess_bars["High"].max()), float(sess_bars["Low"].min())
-        fig.add_hline(y=sh, line=dict(color="#A855F7", width=1.3, dash="dot"))
-        fig.add_annotation(x=x_mid, y=sh, text=f"{sess_lbl_h} {sh:.2f}", showarrow=False, yshift=9, font=dict(color="#D8B4FE", size=10))
-        fig.add_hline(y=sl, line=dict(color="#A855F7", width=1.3, dash="dot"))
-        fig.add_annotation(x=x_mid, y=sl, text=f"{sess_lbl_l} {sl:.2f}", showarrow=False, yshift=-9, font=dict(color="#D8B4FE", size=10))
+    # PMH / PML 或 ORH / ORL（即使喺 RTH 純正股模式，都照樣由 screener 疊加盤前流動性線！）
+    sess_bars = today_bars.between_time("09:30", "10:00") if market == "HK" else today_bars.between_time("04:00", "09:29")
+    sh = float(sess_bars["High"].max()) if not sess_bars.empty else extra_levels.get("sess_h")
+    sl = float(sess_bars["Low"].min()) if not sess_bars.empty else extra_levels.get("sess_l")
+    if sh is not None and sl is not None and not pd.isna(sh) and not pd.isna(sl):
+        fig.add_hline(y=float(sh), line=dict(color="#A855F7", width=1.3, dash="dot"))
+        fig.add_annotation(x=x_mid, y=float(sh), text=f"{sess_lbl_h} {float(sh):.2f}", showarrow=False, yshift=9, font=dict(color="#D8B4FE", size=10))
+        fig.add_hline(y=float(sl), line=dict(color="#A855F7", width=1.3, dash="dot"))
+        fig.add_annotation(x=x_mid, y=float(sl), text=f"{sess_lbl_l} {float(sl):.2f}", showarrow=False, yshift=-9, font=dict(color="#D8B4FE", size=10))
 
     if show_fvg and n >= 5:
         highs, lows, closes = plot_df["High"].values, plot_df["Low"].values, plot_df["Close"].values
@@ -835,8 +907,9 @@ def build_live_smc_fig(df, ticker, interval, market="US", show_fvg=True, unlock_
         pad = max((vis_hi - vis_lo) * 0.12, vis_hi * 0.002)
         yaxis_cfg["range"] = [vis_lo - pad, vis_hi + pad]
 
+    sess_mode_txt = "ETH 含盤前盤後" if (market == "US" and use_eth) else "RTH 正股"
     fig.update_layout(
-        title=dict(text=f"{ticker} {get_stock_display_name(ticker, market)} ({interval} · 近{n}支K線) SMC".strip(), font=dict(size=13, color="#E2E8F0"), x=0.02, y=0.96),
+        title=dict(text=f"{ticker} {get_stock_display_name(ticker, market)} ({interval} · {sess_mode_txt})".strip(), font=dict(size=13, color="#E2E8F0"), x=0.02, y=0.96),
         paper_bgcolor=BG, plot_bgcolor=BG, height=height, margin=dict(l=4, r=48, t=36, b=30),
         xaxis=dict(type="category", nticks=5, rangeslider=dict(visible=False), gridcolor=GRID, tickfont=dict(color="#94A3B8", size=9), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
         yaxis=yaxis_cfg, showlegend=False, dragmode=dragmode_opt if unlock_zoom else False, hovermode="x unified",
@@ -858,9 +931,9 @@ tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "🔥 熱股+4週期分析", "📘 核心圖解", "🎬 MTF步進", "⚡ TSLA復盤", "🧮 風控計數", "🎯 測驗",
 ])
 
-# --- TAB 0: 港美股熱股掃描 + 放大圖表 + 廣東話新聞簡介 + 4 週期技術分析 ---
+# --- TAB 0: 港美股熱股掃描 + TradingView/Plotly 雙引擎圖表 + RTH/ETH + 廣東話分析 ---
 with tab0:
-    st.caption(f"{'🇭🇰 港股：追蹤 PDH/PDL ＋ 開市30分鐘 (ORH/ORL)' if market == 'HK' else '🇺🇸 美股：追蹤 PDH/PDL ＋ 盤前區間 (PMH/PML)'}")
+    st.caption(f"{'🇭🇰 港股：追蹤 PDH/PDL ＋ 開市30分鐘 (ORH/ORL)' if market == 'HK' else '🇺🇸 美股：支援 TradingView 原生圖 ＋ RTH/ETH 自由切換'}")
     try:
         secret_gemini_key = st.secrets.get("GEMINI_API_KEY", "")
     except Exception:
@@ -952,6 +1025,9 @@ with tab0:
 
         st.caption(f"最後更新：{df_scan['最後更新'].iloc[0]}（Yahoo Finance 數據）")
 
+        # ==============================================================
+        # 個股深度剖析區：方案 B (TradingView 官方圖) + 方案 A (RTH/ETH 開關)
+        # ==============================================================
         st.divider()
         st.markdown("#### 🧠 個股 SMC 深度分析（1H / 15M / 5M / 1M ＋ 新聞解讀）")
         fmt_func = (lambda x: f"{x} {get_stock_display_name(x, market)}") if market == "HK" else (lambda x: x)
@@ -959,24 +1035,69 @@ with tab0:
         selected_ticker = pc1.selectbox("揀一隻股出完整報告：", filtered["代碼"].tolist(), format_func=fmt_func, key=f"sel_{market}")
         selected_tf = pc2.selectbox("睇邊張圖：", ["15m", "1h", "5m", "1m"], index=0, key=f"tf_{market}")
 
-        zm1, zm2 = st.columns([1.5, 1])
-        zoom_preset = zm1.radio("倍率：", ["🔍 特寫 (25支)", "📏 標準 (55支)", "🌐 全景 (110支)"], index=1, horizontal=True, label_visibility="collapsed", key=f"zp_{market}")
-        bars_num = 25 if "25" in zoom_preset else (110 if "110" in zoom_preset else 55)
-        focus_y = zm2.checkbox("緊貼 K 線高低", value=("25" in zoom_preset), key=f"fy_{market}")
-        show_auto_fvg = st.checkbox("圖表自動標記最新 FVG 缺口", value=True, key=f"fvg_{market}")
+        # 方案 B：切換 TradingView 官方圖 vs Plotly SMC 自動畫線圖（美股預設 TradingView，港股預設 Plotly）
+        default_engine_idx = 0 if market == "US" else 1
+        chart_engine = st.radio(
+            "圖表引擎：",
+            ["📺 TradingView 官方原圖（同你平時一模一樣）", "📐 Plotly SMC 自動畫線圖（自動標 PDH/FVG）"],
+            index=default_engine_idx,
+            horizontal=False,
+            key=f"eng_{market}",
+        )
 
-        with st.spinner(f"正在並行分析 {selected_ticker} 嘅 1H / 15M / 5M / 1M 結構與新聞事件..."):
-            mtf_dfs = fetch_mtf_bundle(selected_ticker, market)
-
-        active_df = mtf_dfs.get(selected_tf, pd.DataFrame())
-        if not active_df.empty:
-            render_chart(build_live_smc_fig(active_df, selected_ticker, selected_tf, market, show_auto_fvg, unlock_zoom, bars_num, 370, focus_candles=focus_y), unlock_zoom, show_zoom_btn=False)
-            if st.button("🔍 全螢幕放大睇圖（可切週期 / 拉桿特寫 / 框選放大）", key=f"live_zoom_btn_{market}", use_container_width=True, type="primary"):
-                open_live_zoom_dialog(selected_ticker, market, selected_tf, show_auto_fvg)
-        else:
-            st.warning(f"暫時未有 {selected_ticker} 嘅 {selected_tf} 圖表數據（可切換去 15m 或 1h）。")
+        # 方案 A：美股 RTH / ETH 開關（預設 RTH，對齊 TradingView 正股切燭時間！）
+        use_eth = False
+        if market == "US":
+            sess_choice = st.radio(
+                "美股時段設定（同步影響 Plotly 圖與 4 週期分析）：",
+                ["🕒 只睇正股 (RTH · 對齊 TradingView)", "🌙 包含盤前盤後 (ETH)"],
+                index=0,
+                horizontal=True,
+                key="us_rth_eth_toggle",
+            )
+            use_eth = "ETH" in sess_choice
 
         sel_row = df_scan[df_scan["代碼"] == selected_ticker].iloc[0]
+        extra_lvls = {
+            "pdh": float(sel_row["PDH"]),
+            "pdl": float(sel_row["PDL"]),
+            "sess_h": sel_row["SESS_H"],
+            "sess_l": sel_row["SESS_L"],
+        }
+
+        with st.spinner(f"正在並行分析 {selected_ticker} 嘅 1H / 15M / 5M / 1M 結構與新聞事件..."):
+            mtf_dfs = fetch_mtf_bundle(selected_ticker, market, use_eth=use_eth)
+
+        if "TradingView" in chart_engine:
+            if market == "HK":
+                st.caption("💡 提示：因港交所（HKEX）免費授權限制，如 TradingView 圖顯示受限，一鍵轉返「📐 Plotly SMC 自動畫線圖」即可睇齊港股 K 線。")
+            render_tradingview_widget(selected_ticker, selected_tf, market, height=440, show_side_toolbar=False)
+            if st.button("📺 全螢幕放大 TradingView（開啟左側畫線工具列）", key=f"tv_zoom_btn_{market}", use_container_width=True, type="primary"):
+                open_tv_zoom_dialog(selected_ticker, market, selected_tf)
+        else:
+            zm1, zm2 = st.columns([1.5, 1])
+            zoom_preset = zm1.radio("倍率：", ["🔍 特寫 (25支)", "📏 標準 (55支)", "🌐 全景 (110支)"], index=1, horizontal=True, label_visibility="collapsed", key=f"zp_{market}")
+            bars_num = 25 if "25" in zoom_preset else (110 if "110" in zoom_preset else 55)
+            focus_y = zm2.checkbox("緊貼 K 線高低", value=("25" in zoom_preset), key=f"fy_{market}")
+            show_auto_fvg = st.checkbox("圖表自動標記最新 FVG 缺口", value=True, key=f"fvg_{market}")
+
+            active_df = mtf_dfs.get(selected_tf, pd.DataFrame())
+            if not active_df.empty:
+                render_chart(
+                    build_live_smc_fig(
+                        active_df, selected_ticker, selected_tf, market,
+                        show_fvg=show_auto_fvg, unlock_zoom=unlock_zoom,
+                        bars_to_show=bars_num, height=370, focus_candles=focus_y,
+                        use_eth=use_eth, extra_levels=extra_lvls,
+                    ),
+                    unlock_zoom, show_zoom_btn=False,
+                )
+                if st.button("🔍 全螢幕放大 Plotly SMC 圖（拉桿特寫 / 框選放大）", key=f"live_zoom_btn_{market}", use_container_width=True, type="primary"):
+                    open_live_zoom_dialog(selected_ticker, market, selected_tf, show_auto_fvg, use_eth, extra_lvls)
+            else:
+                st.warning(f"暫時未有 {selected_ticker} 嘅 {selected_tf} 圖表數據（可切換去 15m 或 1h）。")
+
+        # 4 週期廣東話分析 + 新聞事件拆解
         tf_reports = {k: analyze_single_tf_cantonese(mtf_dfs.get(k), k, ccy) for k in ("1h", "15m", "5m", "1m")}
         news_report = analyze_news_impact_cantonese(news_map.get(selected_ticker), selected_ticker, float(sel_row["漲跌%"]))
         verdict_txt, verdict_cls, plan_txt = synthesize_mtf_verdict(tf_reports, news_report, ccy)
