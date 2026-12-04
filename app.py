@@ -22,7 +22,6 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-    /* 強制 TradingView 暗黑底色與高對比文字（唔使 config.toml 都清晰） */
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         background-color: #0B0E14 !important;
         color: #E2E8F0 !important;
@@ -97,14 +96,35 @@ st.markdown("""
         padding: 13px 14px;
         margin-bottom: 10px;
     }
+    .stock-card-top1 {
+        background: linear-gradient(145deg, #161E31 0%, #1C253B 100%);
+        border: 1.5px solid #F59E0B;
+        box-shadow: 0 0 14px rgba(245, 158, 11, 0.14);
+    }
+    .stock-card-top2 {
+        border: 1.2px solid #3B82F6;
+    }
     .stock-card-top {
         display: flex;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 6px;
     }
-    .stock-sym {font-size: 1.08rem; font-weight: 800; color: #F8FAFC;}
-    .stock-name {font-size: 0.82rem; color: #94A3B8; margin-left: 6px; font-weight: 500;}
+    .rank-badge {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 800;
+        margin-right: 7px;
+        vertical-align: middle;
+    }
+    .rank-1 {background: linear-gradient(90deg, #F59E0B, #D97706); color: #0B0E14;}
+    .rank-2 {background: rgba(59,130,246,0.28); color: #93C5FD; border: 1px solid #3B82F6;}
+    .rank-3 {background: rgba(168,85,247,0.24); color: #D8B4FE; border: 1px solid #A855F7;}
+    .rank-n {background: #1E2436; color: #94A3B8; border: 1px solid #2E364D;}
+    .stock-sym {font-size: 1.08rem; font-weight: 800; color: #F8FAFC; vertical-align: middle;}
+    .stock-name {font-size: 0.82rem; color: #94A3B8; margin-left: 6px; font-weight: 500; vertical-align: middle;}
     .stock-price {font-size: 1.05rem; font-weight: 800; text-align: right; color: #F8FAFC;}
     .stock-chg-up {color: #26A69A; font-size: 0.82rem; font-weight: 700;}
     .stock-chg-dn {color: #EF5350; font-size: 0.82rem; font-weight: 700;}
@@ -113,10 +133,21 @@ st.markdown("""
         background: #1E2436; color: #CBD5E1; border: 1px solid #2E364D;
         padding: 2px 8px; border-radius: 999px; font-weight: 600;
     }
+    .pill-rec {background: rgba(41,98,255,0.22); color: #93C5FD; border-color: rgba(59,130,246,0.65);}
     .pill-hot {background: rgba(245,158,11,0.18); color: #FBBF24; border-color: rgba(245,158,11,0.55);}
     .pill-bull {background: rgba(38,166,154,0.16); color: #2DD4BF; border-color: rgba(38,166,154,0.5);}
     .pill-bear {background: rgba(239,83,80,0.16); color: #F87171; border-color: rgba(239,83,80,0.5);}
     .pill-neu {background: rgba(148,163,184,0.16); color: #CBD5E1; border-color: rgba(148,163,184,0.45);}
+    .rec-reason-box {
+        margin-top: 7px;
+        padding: 6px 10px;
+        background: rgba(41, 98, 255, 0.10);
+        border-left: 3px solid #3B82F6;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        color: #E2E8F0;
+        line-height: 1.45;
+    }
     .stock-levels {
         margin-top: 8px; padding-top: 7px; border-top: 1px dashed #2A2E39;
         font-size: 0.77rem; color: #94A3B8; display: flex;
@@ -246,10 +277,9 @@ def to_tradingview_symbol(ticker, market):
 
 
 # ==========================================
-# 2. 修復高度塌陷嘅「大尺寸 TradingView 官方圖」+ Plotly 放大引擎
+# 2. 大尺寸 TradingView 官方圖 + Plotly 放大引擎
 # ==========================================
 def render_tradingview_widget(ticker, interval="15m", market="US", height=680, show_side_toolbar=True, theme_light=False):
-    """使用明確 pixel height + autosize:False，徹底解決 iframe 縮成 150px 嘅問題"""
     tf_map = {"1m": "1", "5m": "5", "15m": "15", "1h": "60"}
     tv_symbol = to_tradingview_symbol(ticker, market)
     tv_interval = tf_map.get(interval, "15")
@@ -281,26 +311,9 @@ def render_tradingview_widget(ticker, interval="15m", market="US", height=680, s
 <head>
 <meta charset="utf-8" />
 <style>
-  html, body {{
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: {int(height)}px;
-    background: {bg_hex};
-    overflow: hidden;
-  }}
-  .tradingview-widget-container {{
-    width: 100% !important;
-    height: {int(height)}px !important;
-    border-radius: 10px;
-    overflow: hidden;
-    border: 1px solid #2A2E39;
-    box-sizing: border-box;
-  }}
-  .tradingview-widget-container__widget {{
-    width: 100% !important;
-    height: {int(height)}px !important;
-  }}
+  html, body {{margin:0; padding:0; width:100%; height:{int(height)}px; background:{bg_hex}; overflow:hidden;}}
+  .tradingview-widget-container {{width:100% !important; height:{int(height)}px !important; border-radius:10px; overflow:hidden; border:1px solid #2A2E39; box-sizing:border-box;}}
+  .tradingview-widget-container__widget {{width:100% !important; height:{int(height)}px !important;}}
 </style>
 </head>
 <body>
@@ -356,7 +369,7 @@ def open_tv_zoom_dialog(ticker, market, default_tf, theme_light=False):
     c1, c2, c3 = st.columns([1, 1.3, 1])
     dlg_tf = c1.selectbox("時間週期", tf_list, index=tf_list.index(default_tf) if default_tf in tf_list else 2, key="dlg_tv_tf")
     dlg_tools = c2.checkbox("左側畫線工具列 (OB/FVG/Fib)", value=True, key="dlg_tv_tools")
-    dlg_light = c3.checkbox("白底模式（似你張圖2）", value=theme_light, key="dlg_tv_light")
+    dlg_light = c3.checkbox("白底模式", value=theme_light, key="dlg_tv_light")
     render_tradingview_widget(ticker, dlg_tf, market, height=760, show_side_toolbar=dlg_tools, theme_light=dlg_light)
     st.caption("💡 提示：電話橫置睇會更闊！左上角可自由改週期或加 EMA/VWAP 指標。")
 
@@ -400,7 +413,7 @@ def render_chart(fig, unlock_zoom=False, zoom_key=None, show_zoom_btn=True):
 
 
 # ==========================================
-# 3. Yahoo Finance 港美股雙市場數據 + 廣東話新聞事件分析引擎
+# 3. Yahoo Finance 港美股雙市場數據 + SMC 綜合推薦評分引擎
 # ==========================================
 @st.cache_data(ttl=300, show_spinner=False)
 def discover_hot_tickers(market="US"):
@@ -613,8 +626,24 @@ def generate_gemini_news_brief(ticker, disp_name, chg_pct, headlines_tuple, api_
         return f"⚠️ 連接 Gemini API 失敗：{e}"
 
 
+def _detect_recent_5m_fvg(i_df):
+    """快速檢查最近 18 支 5M K 線有冇留低明顯機構動能 FVG"""
+    if i_df is None or len(i_df) < 6:
+        return None
+    sub = i_df.tail(18)
+    h, l, c = sub["High"].values, sub["Low"].values, sub["Close"].values
+    for i in range(len(sub) - 2, 0, -1):
+        min_gap = c[i] * 0.0010
+        if l[i + 1] > h[i - 1] + min_gap:
+            return "bull"
+        if h[i + 1] < l[i - 1] - min_gap:
+            return "bear"
+    return None
+
+
 @st.cache_data(ttl=180, show_spinner=False)
 def run_smc_heat_screener(tickers_tuple, market="US"):
+    """綜合計算『SMC 推薦分 (0-100)』：流通性 + 波幅動能 + 新聞催化劑共振 + SMC 掃盤/折溢價/FVG 結構，並自動將最推薦排頭"""
     tickers = list(tickers_tuple)
     if not tickers:
         return pd.DataFrame(), {}
@@ -655,7 +684,9 @@ def run_smc_heat_screener(tickers_tuple, market="US"):
         atr_pct = (atr_14 / prev_close) * 100.0
         ema5 = float(d_df["Close"].ewm(span=5, adjust=False).mean().iloc[-1])
         eq_50 = (pdh + pdl) / 2.0
+        fvg_dir = _detect_recent_5m_fvg(i_df)
 
+        is_bull_bias = curr_price >= ema5
         smc_zone = (
             "🔥 升穿 PDH (掃買方流動性)" if curr_price > pdh else
             "⚠️ 跌穿 PDL (掃賣方流動性)" if curr_price < pdl else
@@ -664,10 +695,12 @@ def run_smc_heat_screener(tickers_tuple, market="US"):
         prelim.append({
             "ticker": t, "name": get_stock_display_name(t, market), "curr_price": curr_price,
             "chg_pct": chg_pct, "avg_vol_20": avg_vol_20, "dollar_vol_m": dollar_vol_m,
-            "rvol": rvol, "atr_pct": atr_pct, "pdh": pdh, "pdl": pdl,
+            "rvol": rvol, "atr_pct": atr_pct, "pdh": pdh, "pdl": pdl, "eq_50": eq_50,
             "sess_h": float(sess_bars["High"].max()) if not sess_bars.empty else np.nan,
             "sess_l": float(sess_bars["Low"].min()) if not sess_bars.empty else np.nan,
-            "bias": "🟢 偏多" if curr_price >= ema5 else "🔴 偏空", "smc_zone": smc_zone,
+            "is_bull_bias": is_bull_bias,
+            "bias": "🟢 偏多" if is_bull_bias else "🔴 偏空",
+            "smc_zone": smc_zone, "fvg_dir": fvg_dir,
             "last_time": i_df.index[-1].strftime(f"%m-%d %H:%M {tz_label}"),
         })
 
@@ -678,23 +711,77 @@ def run_smc_heat_screener(tickers_tuple, market="US"):
 
     rows = []
     for p in prelim:
-        n_info = news_map.get(p["ticker"], {"news_24h": 0, "catalysts": "一般資訊"})
-        news_24h, catalysts = n_info["news_24h"], n_info["catalysts"]
+        n_info = news_map.get(p["ticker"], {"news_24h": 0, "catalysts": "一般資訊", "headlines": []})
+        news_24h, catalysts, headlines = n_info["news_24h"], n_info["catalysts"], n_info.get("headlines", [])
 
+        # (A) 流通性分 (最高 25 分)
         if market == "HK":
-            liq = (10 if p["curr_price"] >= 5 else 0) + (25 if p["dollar_vol_m"] >= 1500 else 18 if p["dollar_vol_m"] >= 500 else 10 if p["dollar_vol_m"] >= 150 else 0)
+            liq = (7 if p["curr_price"] >= 5 else 0) + (18 if p["dollar_vol_m"] >= 1500 else 13 if p["dollar_vol_m"] >= 500 else 7 if p["dollar_vol_m"] >= 150 else 0)
         else:
-            liq = (10 if p["curr_price"] >= 10 else 0) + (15 if p["avg_vol_20"] >= 15e6 else 10 if p["avg_vol_20"] >= 5e6 else 5 if p["avg_vol_20"] >= 2e6 else 0) + (10 if p["dollar_vol_m"] >= 500 else 5 if p["dollar_vol_m"] >= 150 else 0)
+            liq = (7 if p["curr_price"] >= 10 else 0) + (10 if p["avg_vol_20"] >= 15e6 else 7 if p["avg_vol_20"] >= 5e6 else 3 if p["avg_vol_20"] >= 2e6 else 0) + (8 if p["dollar_vol_m"] >= 500 else 4 if p["dollar_vol_m"] >= 150 else 0)
 
-        move = min(12, int(p["atr_pct"] * 3)) + min(10, int(abs(p["chg_pct"]) * 2.5)) + (8 if p["rvol"] >= 1.5 else 4 if p["rvol"] >= 1.15 else 0)
-        news_sc = min(20, news_24h * 5) + (15 if catalysts != "一般資訊" else 0)
+        # (B) 波幅與資金動能分 (最高 20 分)
+        move = min(8, int(p["atr_pct"] * 2.2)) + min(6, int(abs(p["chg_pct"]) * 1.8)) + (6 if p["rvol"] >= 1.5 else 3 if p["rvol"] >= 1.15 else 0)
+
+        # (C) 新聞催化劑與價聞共振分 (最高 25 分)
+        bull_n = sum(1 for h in headlines if h["sent"] == "bull")
+        bear_n = sum(1 for h in headlines if h["sent"] == "bear")
+        news_sent = "bull" if bull_n > bear_n else ("bear" if bear_n > bull_n else "neu")
+        news_sc = min(12, news_24h * 3) + (8 if catalysts != "一般資訊" else 0)
+        resonance_note = ""
+        if (news_sent == "bull" and p["chg_pct"] > 0.3) or (news_sent == "bear" and p["chg_pct"] < -0.3):
+            news_sc += 5
+            resonance_note = "價聞共振"
+        elif (news_sent == "bull" and p["chg_pct"] < -1.0) or (news_sent == "bear" and p["chg_pct"] > 1.0):
+            news_sc = max(0, news_sc - 3)
+            resonance_note = "留意價聞背馳"
+
+        # (D) SMC 結構與入場位置分 (最高 30 分)
+        smc_sc = 0
+        reasons = []
+        if p["curr_price"] > p["pdh"] or p["curr_price"] < p["pdl"]:
+            smc_sc += 14
+            reasons.append("已突破/掃穿昨日高低點(PDH/PDL)")
+        elif (p["is_bull_bias"] and p["curr_price"] < p["eq_50"]) or ((not p["is_bull_bias"]) and p["curr_price"] >= p["eq_50"]):
+            smc_sc += 14
+            reasons.append("順勢回調入靚價區(折/溢價對齊)")
+        else:
+            smc_sc += 5
+
+        if p["fvg_dir"] is not None:
+            if (p["fvg_dir"] == "bull" and p["is_bull_bias"]) or (p["fvg_dir"] == "bear" and not p["is_bull_bias"]):
+                smc_sc += 10
+                reasons.append("5M見順勢FVG動能")
+            else:
+                smc_sc += 5
+                reasons.append("5M見FVG異動")
+
+        if abs(p["chg_pct"]) >= 1.2 or p["rvol"] >= 1.3:
+            smc_sc += 6
+            reasons.append(f"資金活躍(RVOL {p['rvol']:.1f}x)")
+
+        if catalysts != "一般資訊" and news_24h >= 1:
+            reasons.append(f"有{catalysts}催化")
+        if resonance_note:
+            reasons.append(resonance_note)
+        if not reasons:
+            reasons.append("高流通大盤/龍頭，適合跟結構做單")
+
+        rec_score = min(100, liq + move + news_sc + smc_sc)
+        heat_score = min(100, int((liq + move + news_sc) * 100 / 70))
+        rec_grade = "🔥 強烈推薦" if rec_score >= 72 else ("✅ 值得關注" if rec_score >= 55 else "👀 觀察名單")
 
         rows.append({
-            "代碼": p["ticker"], "名稱": p["name"], "SMC 熱度分": min(100, liq + move + news_sc),
-            "現價": round(p["curr_price"], 2), "漲跌%": round(p["chg_pct"], 2), "24H新聞": news_24h,
-            "催化劑標籤": catalysts, "RVOL": round(p["rvol"], 2), "日均量(M)": round(p["avg_vol_20"] / 1e6, 1),
-            "日均額(M)": round(p["dollar_vol_m"], 0), "ATR%": round(p["atr_pct"], 2), "趨勢偏向": p["bias"],
-            "SMC 位置": p["smc_zone"], "PDH": round(p["pdh"], 2), "PDL": round(p["pdl"], 2),
+            "代碼": p["ticker"], "名稱": p["name"],
+            "SMC 推薦分": rec_score, "推薦等級": rec_grade,
+            "推薦理由": " ＋ ".join(reasons[:3]),
+            "熱度分": heat_score,
+            "現價": round(p["curr_price"], 2), "漲跌%": round(p["chg_pct"], 2),
+            "24H新聞": news_24h, "催化劑標籤": catalysts,
+            "RVOL": round(p["rvol"], 2), "日均量(M)": round(p["avg_vol_20"] / 1e6, 1),
+            "日均額(M)": round(p["dollar_vol_m"], 0), "ATR%": round(p["atr_pct"], 2),
+            "趨勢偏向": p["bias"], "SMC 位置": p["smc_zone"],
+            "PDH": round(p["pdh"], 2), "PDL": round(p["pdl"], 2),
             "SESS_H": round(p["sess_h"], 2) if not np.isnan(p["sess_h"]) else np.nan,
             "SESS_L": round(p["sess_l"], 2) if not np.isnan(p["sess_l"]) else np.nan,
             "最後更新": p["last_time"],
@@ -702,7 +789,7 @@ def run_smc_heat_screener(tickers_tuple, market="US"):
 
     df_out = pd.DataFrame(rows)
     if not df_out.empty:
-        df_out = df_out.sort_values(by=["SMC 熱度分", "日均額(M)"], ascending=[False, False]).reset_index(drop=True)
+        df_out = df_out.sort_values(by=["SMC 推薦分", "熱度分", "日均額(M)"], ascending=[False, False, False]).reset_index(drop=True)
     return df_out, news_map
 
 
@@ -977,12 +1064,12 @@ ccy = "HK$" if market == "HK" else "$"
 unlock_zoom = top_c2.toggle("🔓 Plotly 雙指縮放", value=False)
 
 tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "🔥 熱股+4週期分析", "📘 核心圖解", "🎬 MTF步進", "⚡ TSLA復盤", "🧮 風控計數", "🎯 測驗",
+    "🏆 最推薦熱股+分析", "📘 核心圖解", "🎬 MTF步進", "⚡ TSLA復盤", "🧮 風控計數", "🎯 測驗",
 ])
 
-# --- TAB 0: 港美股熱股掃描 + 大尺寸 TradingView/Plotly + RTH/ETH + 廣東話分析 ---
+# --- TAB 0: 港美股最推薦排名 + 大尺寸 TradingView/Plotly + RTH/ETH + 廣東話分析 ---
 with tab0:
-    st.caption(f"{'🇭🇰 港股：追蹤 PDH/PDL ＋ 開市30分鐘 (ORH/ORL)' if market == 'HK' else '🇺🇸 美股：大尺寸 TradingView 原生圖 ＋ RTH/ETH 自由切換'}")
+    st.caption(f"{'🇭🇰 港股：自動按 SMC 推薦度由高至低排頭（流通性 + 掃盤/折溢價 + FVG + 新聞共振）' if market == 'HK' else '🇺🇸 美股：自動按 SMC 推薦度由高至低排頭（支援 TradingView 原生大圖 ＋ RTH/ETH）'}")
     try:
         secret_gemini_key = st.secrets.get("GEMINI_API_KEY", "")
     except Exception:
@@ -1006,15 +1093,16 @@ with tab0:
         st.divider()
         gemini_api_key = st.text_input("🤖 （可選）免費 Gemini API Key（AI 精準翻譯總結英文新聞原文）：", value=secret_gemini_key, type="password", key="gemini_api_key_input")
 
-    bar1, bar2 = st.columns([2, 1])
-    view_style = bar1.radio("顯示：", ["📱 熱股卡片", "📊 完整表格"], horizontal=True, label_visibility="collapsed", key=f"vs_{market}")
-    if bar2.button("🔄 即時重掃", use_container_width=True, type="primary", key=f"ref_{market}"):
+    bar1, bar2, bar3 = st.columns([1.4, 1.4, 1])
+    sort_mode = bar1.selectbox("排序方式：", ["🏆 最推薦排頭 (SMC 綜合)", "🔥 新聞熱度排頭", "⚡ 波幅最大排頭"], index=0, label_visibility="collapsed", key=f"sm_{market}")
+    view_style = bar2.radio("顯示：", ["📱 推薦卡片", "📊 完整表格"], horizontal=True, label_visibility="collapsed", key=f"vs_{market}")
+    if bar3.button("🔄 即時重掃", use_container_width=True, type="primary", key=f"ref_{market}"):
         discover_hot_tickers.clear()
         run_smc_heat_screener.clear()
         fetch_mtf_bundle.clear()
         generate_gemini_news_brief.clear()
 
-    with st.spinner(f"正在掃描 {'港股' if market == 'HK' else '美股'} 流通性、波幅與最新新聞..."):
+    with st.spinner(f"正在掃描 {'港股' if market == 'HK' else '美股'} 並計算 SMC 綜合推薦排名..."):
         try:
             df_scan, news_map = run_smc_heat_screener(tickers_list, market)
         except Exception as e:
@@ -1027,41 +1115,62 @@ with tab0:
         mask = (df_scan["現價"] >= min_price) & (df_scan["日均額(M)"] >= min_dvol) & (df_scan["ATR%"] >= min_atr) & (df_scan["24H新聞"] >= min_news)
         filtered = df_scan[mask].copy() if only_pass else df_scan.copy()
         if filtered.empty and only_pass:
-            st.info("嚴格篩選暫無完全達標股票，已顯示熱度最高前 8 隻：")
+            st.info("嚴格篩選暫無完全達標股票，已自動列出 SMC 推薦分最高前 8 隻：")
             filtered = df_scan.head(8).copy()
 
-        top_row = filtered.iloc[0]
+        # 按選定排序方式重排，預設『最推薦排頭』
+        if "新聞熱度" in sort_mode:
+            filtered = filtered.sort_values(by=["熱度分", "24H新聞", "SMC 推薦分"], ascending=[False, False, False])
+        elif "波幅最大" in sort_mode:
+            filtered = filtered.sort_values(by=["漲跌%"], ascending=False, key=lambda s: s.abs())
+        else:
+            filtered = filtered.sort_values(by=["SMC 推薦分", "熱度分", "日均額(M)"], ascending=[False, False, False])
+        filtered = filtered.reset_index(drop=True)
+
+        # 加上排名標籤（🥇 #1、🥈 #2、🥉 #3...）
+        medals = {0: "🥇 #1", 1: "🥈 #2", 2: "🥉 #3"}
+        filtered.insert(0, "排名", [medals.get(i, f"#{i+1}") for i in range(len(filtered))])
+
+        top1 = filtered.iloc[0]
         k1, k2, k3 = st.columns(3)
-        k1.metric("已掃描", f"{len(df_scan)} 隻")
-        k2.metric("達標熱股", f"{int(mask.sum())} 隻")
-        k3.metric("焦點王", top_row["名稱"] or top_row["代碼"], f"{top_row['SMC 熱度分']}分")
+        k1.metric("🥇 今日最推薦 #1", f"{top1['代碼']} {top1['名稱']}".strip(), f"推薦 {top1['SMC 推薦分']}分 · {top1['漲跌%']:+.2f}%")
+        k2.metric("達標 SMC 股", f"{int(mask.sum())} / {len(df_scan)} 隻", f"{top1['推薦等級']}")
+        k3.metric("首選 SMC 位置", top1["趨勢偏向"], top1["SMC 位置"].split(" ")[-1])
 
         sess_tag = "ORH/ORL" if market == "HK" else "PMH/PML"
         if "卡片" in view_style:
-            show_n = st.slider("顯示熱股卡片數量", 3, max(3, min(15, len(filtered))), min(5, len(filtered)), key=f"sn_{market}")
-            for _, r in filtered.head(show_n).iterrows():
+            show_n = st.slider("顯示推薦排名卡片數量", 3, max(3, min(15, len(filtered))), min(5, len(filtered)), key=f"sn_{market}")
+            for idx_row, r in filtered.head(show_n).iterrows():
                 chg_cls = "stock-chg-up" if r["漲跌%"] >= 0 else "stock-chg-dn"
                 bias_cls = "pill-bull" if "偏多" in r["趨勢偏向"] else "pill-bear"
+                card_extra = "stock-card-top1" if idx_row == 0 else ("stock-card-top2" if idx_row == 1 else "")
+                rank_cls = "rank-1" if idx_row == 0 else ("rank-2" if idx_row == 1 else ("rank-3" if idx_row == 2 else "rank-n"))
                 sh_txt = f"{ccy}{r['SESS_H']}" if pd.notna(r["SESS_H"]) else "--"
                 sl_txt = f"{ccy}{r['SESS_L']}" if pd.notna(r["SESS_L"]) else "--"
                 dvol_txt = f"{r['日均額(M)']/100:.1f}億" if market == "HK" else f"${r['日均額(M)']:.0f}M"
                 lead_h = (news_map.get(r["代碼"]) or {}).get("headlines", [])
                 brief_line = _md_to_html(lead_h[0]["what_yue"]) if lead_h else "暫無重大突發新聞，純技術流動性主導。"
+
                 st.markdown(f"""
-                <div class="stock-card">
+                <div class="stock-card {card_extra}">
                     <div class="stock-card-top">
-                        <div><span class="stock-sym">{r['代碼']}</span>{f"<span class='stock-name'>{r['名稱']}</span>" if r['名稱'] else ""}</div>
+                        <div>
+                            <span class="rank-badge {rank_cls}">{r['排名']}</span>
+                            <span class="stock-sym">{r['代碼']}</span>{f"<span class='stock-name'>{r['名稱']}</span>" if r['名稱'] else ""}
+                        </div>
                         <div class="stock-price">{ccy}{r['現價']:.2f}<br><span class="{chg_cls}">{r['漲跌%']:+.2f}%</span></div>
                     </div>
                     <div class="stock-meta">
-                        <span class="pill pill-hot">🔥 {r['SMC 熱度分']}分</span>
+                        <span class="pill pill-rec">🏆 推薦 {r['SMC 推薦分']}分 ({r['推薦等級']})</span>
                         <span class="pill {bias_cls}">{r['趨勢偏向']}</span>
+                        <span class="pill pill-hot">🔥 熱度 {r['熱度分']}</span>
                         <span class="pill">📰 {r['24H新聞']}則 · {r['催化劑標籤']}</span>
                         <span class="pill">ATR {r['ATR%']}%</span>
                         <span class="pill">額 {dvol_txt}</span>
                         <span class="pill">{r['SMC 位置']}</span>
                     </div>
-                    <div style="margin-top:7px; font-size:0.79rem; color:#CBD5E1; line-height:1.45;">💬 <b>最新催化劑：</b>{brief_line}</div>
+                    <div class="rec-reason-box">⭐ <b>點解推薦：</b>{r['推薦理由']}</div>
+                    <div style="margin-top:6px; font-size:0.79rem; color:#CBD5E1; line-height:1.45;">💬 <b>最新事件：</b>{brief_line}</div>
                     <div class="stock-levels">
                         <span>PDH <b>{ccy}{r['PDH']}</b> / PDL <b>{ccy}{r['PDL']}</b></span>
                         <span>{sess_tag} <b>{sh_txt}</b> / <b>{sl_txt}</b></span>
@@ -1069,18 +1178,27 @@ with tab0:
                 </div>
                 """, unsafe_allow_html=True)
         else:
-            st.dataframe(filtered, use_container_width=True, hide_index=True, column_config={"SMC 熱度分": st.column_config.ProgressColumn("熱度", min_value=0, max_value=100, format="%d"), "漲跌%": st.column_config.NumberColumn("漲跌%", format="%+.2f%%"), "ATR%": st.column_config.NumberColumn("ATR%", format="%.2f%%")})
+            st.dataframe(
+                filtered, use_container_width=True, hide_index=True,
+                column_config={
+                    "SMC 推薦分": st.column_config.ProgressColumn("🏆 推薦分", min_value=0, max_value=100, format="%d"),
+                    "熱度分": st.column_config.NumberColumn("熱度", format="%d"),
+                    "漲跌%": st.column_config.NumberColumn("漲跌%", format="%+.2f%%"),
+                    "ATR%": st.column_config.NumberColumn("ATR%", format="%.2f%%"),
+                },
+            )
 
-        st.caption(f"最後更新：{df_scan['最後更新'].iloc[0]}（Yahoo Finance 數據）")
+        st.caption(f"最後更新：{df_scan['最後更新'].iloc[0]}（Yahoo Finance 數據 · 預設由最推薦 #1 排起）")
 
         # ==============================================================
-        # 個股大圖剖析區：全闊 680px TradingView 原圖 + RTH/ETH + 4週期分析
+        # 個股大圖剖析區：預設自動打開 🥇 #1 最推薦股票！
         # ==============================================================
         st.divider()
-        st.markdown("#### 🧠 個股 SMC 深度分析（全闊大圖 ＋ 1H/15M/5M/1M ＋ 新聞解讀）")
-        fmt_func = (lambda x: f"{x} {get_stock_display_name(x, market)}") if market == "HK" else (lambda x: x)
-        pc1, pc2, pc3 = st.columns([2, 1, 1.2])
-        selected_ticker = pc1.selectbox("揀一隻股出完整報告：", filtered["代碼"].tolist(), format_func=fmt_func, key=f"sel_{market}")
+        st.markdown("#### 🧠 個股 SMC 深度分析（預設載入 🥇 #1 最推薦股票）")
+
+        rank_lookup = {r["代碼"]: f"{r['排名']} {r['代碼']} {r['名稱']} (推薦 {r['SMC 推薦分']}分)".replace("  ", " ") for _, r in filtered.iterrows()}
+        pc1, pc2, pc3 = st.columns([2.2, 0.9, 1.2])
+        selected_ticker = pc1.selectbox("揀一隻股出完整報告：", filtered["代碼"].tolist(), format_func=lambda x: rank_lookup.get(x, x), index=0, key=f"sel_{market}")
         selected_tf = pc2.selectbox("時間週期：", ["15m", "1h", "5m", "1m"], index=0, key=f"tf_{market}")
         chart_height = pc3.select_slider("圖表高度 (px)", options=[540, 680, 820], value=680, key=f"ch_{market}")
 
@@ -1105,7 +1223,7 @@ with tab0:
             )
             use_eth = "ETH" in sess_choice
 
-        sel_row = df_scan[df_scan["代碼"] == selected_ticker].iloc[0]
+        sel_row = filtered[filtered["代碼"] == selected_ticker].iloc[0]
         extra_lvls = {"pdh": float(sel_row["PDH"]), "pdl": float(sel_row["PDL"]), "sess_h": sel_row["SESS_H"], "sess_l": sel_row["SESS_L"]}
 
         with st.spinner(f"正在並行分析 {selected_ticker} 嘅 1H / 15M / 5M / 1M 結構與新聞事件..."):
@@ -1154,8 +1272,12 @@ with tab0:
 
         st.markdown(f"""
         <div class="tv-card">
-            <div style="margin-bottom:8px;"><span class="{verdict_cls}">{verdict_txt}</span></div>
+            <div style="margin-bottom:8px;">
+                <span class="pill pill-rec">{sel_row['排名']} · SMC 推薦 {sel_row['SMC 推薦分']}分</span>
+                <span class="{verdict_cls}" style="margin-left:6px;">{verdict_txt}</span>
+            </div>
             <div class="stock-meta" style="margin-bottom:10px;">{_pill('1h')} {_pill('15m')} {_pill('5m')} {_pill('1m')} <span class="pill pill-hot">{news_report['sent_badge']}</span></div>
+            <div style="margin-bottom:6px;">⭐ <b>入選原因：</b>{sel_row['推薦理由']}</div>
             <b>🎯 今日實戰劇本建議：</b><br>{_md_to_html(plan_txt)}
         </div>
         """, unsafe_allow_html=True)
@@ -1178,7 +1300,8 @@ with tab0:
                     st.info(ai_txt)
 
         if t_news:
-            st.markdown(f"**🗞️ {fmt_func(selected_ticker)} 逐則新聞催化劑拆解（最新 {min(4, len(t_news))} 則）**")
+            disp_n = f"{selected_ticker} {get_stock_display_name(selected_ticker, market)}".strip()
+            st.markdown(f"**🗞️ {disp_n} 逐則新聞催化劑拆解（最新 {min(4, len(t_news))} 則）**")
             for item in t_news[:4]:
                 nc_cls = "news-bull" if item["sent"] == "bull" else ("news-bear" if item["sent"] == "bear" else "news-neu")
                 sent_pill = "<span class='pill pill-bull'>利好</span>" if item["sent"] == "bull" else ("<span class='pill pill-bear'>利淡</span>" if item["sent"] == "bear" else "<span class='pill pill-neu'>中性</span>")
