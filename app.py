@@ -11,32 +11,51 @@ import streamlit.components.v1 as components
 import yfinance as yf
 
 # ==========================================
-# 1. 頁面設定與「免 config.toml」暗黑手機優先 UI
+# 1. 頁面設定：寬螢幕自適應（電腦/平板全闊 + 手機滿版）
 # ==========================================
 st.set_page_config(
-    page_title="SMC 港美股手機實戰 App",
+    page_title="SMC 港美股實戰 App",
     page_icon="📱",
-    layout="centered",
+    layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 st.markdown("""
 <style>
+    /* 強制 TradingView 暗黑底色與高對比文字（唔使 config.toml 都清晰） */
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
         background-color: #0B0E14 !important;
         color: #E2E8F0 !important;
+    }
+    [data-testid="stWidgetLabel"] p,
+    .stRadio label p,
+    .stCheckbox label p,
+    .stSelectbox label p,
+    .stSlider label p,
+    .stNumberInput label p,
+    .stTextInput label p {
+        color: #E2E8F0 !important;
+        font-weight: 600 !important;
     }
     [data-testid="stDialog"] div[role="dialog"] {
         background-color: #0B0E14 !important;
         color: #E2E8F0 !important;
         border: 1px solid #2A2E39;
+        width: 96vw !important;
+        max-width: 1450px !important;
     }
     .block-container {
         padding-top: 0.75rem;
         padding-bottom: 4.5rem;
-        padding-left: 0.7rem;
-        padding-right: 0.7rem;
-        max-width: 720px;
+        padding-left: 1.2rem;
+        padding-right: 1.2rem;
+        max-width: 1440px;
+    }
+    @media (max-width: 768px) {
+        .block-container {
+            padding-left: 0.55rem;
+            padding-right: 0.55rem;
+        }
     }
     footer {visibility: hidden;}
     header[data-testid="stHeader"] {background: rgba(11,14,20,0.88) !important; height: 2.6rem;}
@@ -220,7 +239,6 @@ def get_stock_display_name(ticker, market):
 
 
 def to_tradingview_symbol(ticker, market):
-    """將 Yahoo 代碼轉換成 TradingView Widget 格式"""
     if market == "HK":
         num = ticker.replace(".HK", "").lstrip("0") or "0"
         return f"HKEX:{num}"
@@ -228,43 +246,76 @@ def to_tradingview_symbol(ticker, market):
 
 
 # ==========================================
-# 2. TradingView 官方圖表 Widget + Plotly 圖表與全螢幕放大彈窗
+# 2. 修復高度塌陷嘅「大尺寸 TradingView 官方圖」+ Plotly 放大引擎
 # ==========================================
-def render_tradingview_widget(ticker, interval="15m", market="US", height=440, show_side_toolbar=False):
-    """嵌入免費 TradingView 官方進階互動圖表"""
+def render_tradingview_widget(ticker, interval="15m", market="US", height=680, show_side_toolbar=True, theme_light=False):
+    """使用明確 pixel height + autosize:False，徹底解決 iframe 縮成 150px 嘅問題"""
     tf_map = {"1m": "1", "5m": "5", "15m": "15", "1h": "60"}
     tv_symbol = to_tradingview_symbol(ticker, market)
     tv_interval = tf_map.get(interval, "15")
+    bg_hex = "#FFFFFF" if theme_light else "#0B0E14"
+    grid_rgba = "rgba(42, 46, 57, 0.08)" if theme_light else "rgba(30, 34, 45, 0.5)"
 
     cfg = {
-        "autosize": True,
+        "autosize": False,
+        "width": "100%",
+        "height": int(height),
         "symbol": tv_symbol,
         "interval": tv_interval,
         "timezone": "Asia/Hong_Kong",
-        "theme": "dark",
+        "theme": "light" if theme_light else "dark",
         "style": "1",
         "locale": "zh_TW",
-        "backgroundColor": "#0B0E14",
-        "gridColor": "rgba(30, 34, 45, 0.5)",
+        "backgroundColor": bg_hex,
+        "gridColor": grid_rgba,
         "hide_top_toolbar": False,
         "hide_side_toolbar": not show_side_toolbar,
         "allow_symbol_change": True,
         "save_image": False,
         "calendar": False,
+        "studies": ["STD;EMA", "STD;MACD"],
         "support_host": "https://www.tradingview.com",
     }
-    html = f"""
-    <div class="tradingview-widget-container" style="height:{height}px; width:100%; border-radius:10px; overflow:hidden; border:1px solid #2A2E39;">
-      <div class="tradingview-widget-container__widget" style="height:100%; width:100%;"></div>
-      <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
-      {json.dumps(cfg)}
-      </script>
-    </div>
-    """
-    components.html(html, height=height + 6)
+    html = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {{
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: {int(height)}px;
+    background: {bg_hex};
+    overflow: hidden;
+  }}
+  .tradingview-widget-container {{
+    width: 100% !important;
+    height: {int(height)}px !important;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #2A2E39;
+    box-sizing: border-box;
+  }}
+  .tradingview-widget-container__widget {{
+    width: 100% !important;
+    height: {int(height)}px !important;
+  }}
+</style>
+</head>
+<body>
+  <div class="tradingview-widget-container">
+    <div class="tradingview-widget-container__widget"></div>
+    <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+    {json.dumps(cfg)}
+    </script>
+  </div>
+</body>
+</html>"""
+    components.html(html, height=int(height) + 8, scrolling=False)
 
 
-def make_candle_fig(candles, title="", height=330, unlock_zoom=False):
+def make_candle_fig(candles, title="", height=460, unlock_zoom=False):
     fig = go.Figure(data=[go.Candlestick(
         x=[c[0] for c in candles], open=[c[1] for c in candles],
         high=[c[2] for c in candles], low=[c[3] for c in candles], close=[c[4] for c in candles],
@@ -273,11 +324,11 @@ def make_candle_fig(candles, title="", height=330, unlock_zoom=False):
         name="Price",
     )])
     fig.update_layout(
-        title=dict(text=title, font=dict(size=13, color="#E2E8F0"), x=0.02, y=0.96),
+        title=dict(text=title, font=dict(size=14, color="#E2E8F0"), x=0.02, y=0.96),
         paper_bgcolor=BG, plot_bgcolor=BG, height=height,
-        margin=dict(l=4, r=44, t=34, b=24),
-        xaxis=dict(rangeslider=dict(visible=False), gridcolor=GRID, tickfont=dict(color="#94A3B8", size=9), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
-        yaxis=dict(side="right", gridcolor=GRID, tickfont=dict(color="#94A3B8", size=9), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
+        margin=dict(l=6, r=48, t=38, b=28),
+        xaxis=dict(rangeslider=dict(visible=False), gridcolor=GRID, tickfont=dict(color="#94A3B8", size=10), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
+        yaxis=dict(side="right", gridcolor=GRID, tickfont=dict(color="#94A3B8", size=10), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
         showlegend=False, dragmode="pan" if unlock_zoom else False, hovermode="x unified",
     )
     return fig
@@ -287,26 +338,27 @@ def make_candle_fig(candles, title="", height=330, unlock_zoom=False):
 def open_static_zoom_dialog(fig_dict):
     zc1, zc2 = st.columns([1.4, 1])
     gesture = zc1.radio("觸控手勢：", ["🔍 框選放大 (Zoom)", "✋ 拖移視角 (Pan)"], horizontal=True, key="dlg_static_gesture")
-    h_opt = zc2.select_slider("圖表高度", options=[460, 560, 680], value=560, key="dlg_static_height")
+    h_opt = zc2.select_slider("圖表高度", options=[560, 680, 800], value=680, key="dlg_static_height")
     z_fig = go.Figure(fig_dict)
     z_fig.update_layout(
         height=h_opt, dragmode="zoom" if "Zoom" in gesture else "pan",
         xaxis=dict(fixedrange=False, showspikes=True, spikemode="across", spikecolor="#94A3B8", spikethickness=1),
         yaxis=dict(fixedrange=False, showspikes=True, spikemode="across", spikecolor="#94A3B8", spikethickness=1),
-        margin=dict(l=8, r=52, t=42, b=34),
+        margin=dict(l=8, r=56, t=42, b=34),
     )
     st.plotly_chart(z_fig, use_container_width=True, config={"displayModeBar": True, "scrollZoom": True, "modeBarButtonsToRemove": ["lasso2d", "select2d"], "displaylogo": False})
-    st.caption("💡 提示：用手指框住 K 線區間即可放大特寫；雙擊圖表可一鍵還原；橫置電話睇會更闊！")
+    st.caption("💡 提示：用手指/滑鼠框住 K 線區間即可放大特寫；雙擊圖表可一鍵還原。")
 
 
-@st.dialog("📺 TradingView 全螢幕畫線放大模式", width="large")
-def open_tv_zoom_dialog(ticker, market, default_tf):
+@st.dialog("📺 TradingView 超大螢幕畫線模式", width="large")
+def open_tv_zoom_dialog(ticker, market, default_tf, theme_light=False):
     tf_list = ["1m", "5m", "15m", "1h"]
-    c1, c2 = st.columns([1.2, 1.8])
+    c1, c2, c3 = st.columns([1, 1.3, 1])
     dlg_tf = c1.selectbox("時間週期", tf_list, index=tf_list.index(default_tf) if default_tf in tf_list else 2, key="dlg_tv_tf")
-    dlg_tools = c2.checkbox("顯示左側畫線工具列（OB框 / 水平線 / Fib）", value=True, key="dlg_tv_tools")
-    render_tradingview_widget(ticker, dlg_tf, market, height=620, show_side_toolbar=dlg_tools)
-    st.caption("💡 提示：橫置電話會睇得更舒服！左上角可自由切換週期或加指標，左側可即時畫 OB 同 FVG 框。")
+    dlg_tools = c2.checkbox("左側畫線工具列 (OB/FVG/Fib)", value=True, key="dlg_tv_tools")
+    dlg_light = c3.checkbox("白底模式（似你張圖2）", value=theme_light, key="dlg_tv_light")
+    render_tradingview_widget(ticker, dlg_tf, market, height=760, show_side_toolbar=dlg_tools, theme_light=dlg_light)
+    st.caption("💡 提示：電話橫置睇會更闊！左上角可自由改週期或加 EMA/VWAP 指標。")
 
 
 @st.dialog("🔍 Plotly SMC 全螢幕放大睇圖", width="large")
@@ -324,7 +376,7 @@ def open_live_zoom_dialog(ticker, market, default_tf, default_fvg, default_eth, 
     dlg_eth = default_eth
     if market == "US":
         dlg_eth = st.toggle("🌙 顯示盤前盤後 (ETH)｜關閉即只睇正股 (RTH)", value=default_eth, key="dlg_live_eth")
-    dlg_h = st.select_slider("圖表高度 (px)", options=[460, 560, 680], value=560, key="dlg_live_h")
+    dlg_h = st.select_slider("圖表高度 (px)", options=[560, 680, 800], value=680, key="dlg_live_h")
 
     df_live = fetch_mtf_bundle(ticker, market, use_eth=dlg_eth).get(dlg_tf, pd.DataFrame())
     if df_live.empty:
@@ -659,7 +711,6 @@ def run_smc_heat_screener(tickers_tuple, market="US"):
 # ==========================================
 @st.cache_data(ttl=120, show_spinner=False)
 def fetch_mtf_bundle(ticker, market="US", use_eth=False):
-    """並行抓取 1h / 15m / 5m / 1m；美股可按 RTH / ETH 切換，完全對齊 TradingView 切燭時間"""
     specs = {"1h": "1mo", "15m": "5d", "5m": "5d", "1m": "2d"}
     prepost_flag = (market == "US" and use_eth)
 
@@ -838,7 +889,7 @@ def synthesize_mtf_verdict(tf_reports, news_report, ccy="$"):
 
 def build_live_smc_fig(
     df, ticker, interval, market="US", show_fvg=True, unlock_zoom=False,
-    bars_to_show=60, height=360, dragmode_opt="pan", focus_candles=False,
+    bars_to_show=60, height=580, dragmode_opt="pan", focus_candles=False,
     use_eth=False, extra_levels=None
 ):
     if df is None or df.empty:
@@ -865,7 +916,6 @@ def build_live_smc_fig(
 
     n, x_end, x_mid = len(plot_df), x_labels[-1], x_labels[max(0, len(plot_df) - max(6, len(plot_df) // 4))]
 
-    # PDH / PDL（優先用前一日正股，沒有則由 screener 帶入）
     pdh = float(prev_rth["High"].max()) if not prev_rth.empty else extra_levels.get("pdh")
     pdl = float(prev_rth["Low"].min()) if not prev_rth.empty else extra_levels.get("pdl")
     if pdh is not None and pdl is not None and not np.isnan(pdh) and not np.isnan(pdl):
@@ -877,7 +927,6 @@ def build_live_smc_fig(
         fig.add_hline(y=eq50, line=dict(color="#94A3B8", width=1.0, dash="dot"))
         fig.add_annotation(x=x_labels[0], y=eq50, text=f"50% {eq50:.2f}", showarrow=False, xanchor="left", yshift=8, font=dict(color="#CBD5E1", size=9))
 
-    # PMH / PML 或 ORH / ORL（即使喺 RTH 純正股模式，都照樣由 screener 疊加盤前流動性線！）
     sess_bars = today_bars.between_time("09:30", "10:00") if market == "HK" else today_bars.between_time("04:00", "09:29")
     sh = float(sess_bars["High"].max()) if not sess_bars.empty else extra_levels.get("sess_h")
     sl = float(sess_bars["Low"].min()) if not sess_bars.empty else extra_levels.get("sess_l")
@@ -901,7 +950,7 @@ def build_live_smc_fig(
             fig.add_shape(type="rect", x0=x_labels[idx_i], y0=y0, x1=x_end, y1=y1, fillcolor=GREEN_FILL if kind == "bull" else RED_FILL, line=dict(color=line_c, width=1, dash="dot"))
             fig.add_annotation(x=x_labels[idx_i], y=(y0 + y1) / 2.0, text="Bull FVG" if kind == "bull" else "Bear FVG", showarrow=False, xanchor="left", font=dict(color=line_c, size=9))
 
-    yaxis_cfg = dict(side="right", gridcolor=GRID, tickfont=dict(color="#94A3B8", size=9), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1)
+    yaxis_cfg = dict(side="right", gridcolor=GRID, tickfont=dict(color="#94A3B8", size=10), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1)
     if focus_candles:
         vis_lo, vis_hi = float(plot_df["Low"].min()), float(plot_df["High"].max())
         pad = max((vis_hi - vis_lo) * 0.12, vis_hi * 0.002)
@@ -909,9 +958,9 @@ def build_live_smc_fig(
 
     sess_mode_txt = "ETH 含盤前盤後" if (market == "US" and use_eth) else "RTH 正股"
     fig.update_layout(
-        title=dict(text=f"{ticker} {get_stock_display_name(ticker, market)} ({interval} · {sess_mode_txt})".strip(), font=dict(size=13, color="#E2E8F0"), x=0.02, y=0.96),
-        paper_bgcolor=BG, plot_bgcolor=BG, height=height, margin=dict(l=4, r=48, t=36, b=30),
-        xaxis=dict(type="category", nticks=5, rangeslider=dict(visible=False), gridcolor=GRID, tickfont=dict(color="#94A3B8", size=9), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
+        title=dict(text=f"{ticker} {get_stock_display_name(ticker, market)} ({interval} · {sess_mode_txt})".strip(), font=dict(size=14, color="#E2E8F0"), x=0.02, y=0.96),
+        paper_bgcolor=BG, plot_bgcolor=BG, height=height, margin=dict(l=6, r=52, t=38, b=32),
+        xaxis=dict(type="category", nticks=7, rangeslider=dict(visible=False), gridcolor=GRID, tickfont=dict(color="#94A3B8", size=10), fixedrange=not unlock_zoom, showspikes=True, spikemode="across", spikecolor="#64748B", spikethickness=1),
         yaxis=yaxis_cfg, showlegend=False, dragmode=dragmode_opt if unlock_zoom else False, hovermode="x unified",
     )
     return fig
@@ -920,20 +969,20 @@ def build_live_smc_fig(
 # ==========================================
 # 5. 主介面：頂部切換列 + 六大分頁
 # ==========================================
-st.markdown("### 📱 SMC 港美股手機實戰 App")
-top_c1, top_c2 = st.columns([1.4, 1])
+st.markdown("### 📱 SMC 港美股實戰 App")
+top_c1, top_c2 = st.columns([2, 1])
 mkt_choice = top_c1.radio("市場：", ["🇭🇰 港股 HK", "🇺🇸 美股 US"], horizontal=True, label_visibility="collapsed")
 market = "HK" if "港股" in mkt_choice else "US"
 ccy = "HK$" if market == "HK" else "$"
-unlock_zoom = top_c2.toggle("🔓 雙指縮放", value=False)
+unlock_zoom = top_c2.toggle("🔓 Plotly 雙指縮放", value=False)
 
 tab0, tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "🔥 熱股+4週期分析", "📘 核心圖解", "🎬 MTF步進", "⚡ TSLA復盤", "🧮 風控計數", "🎯 測驗",
 ])
 
-# --- TAB 0: 港美股熱股掃描 + TradingView/Plotly 雙引擎圖表 + RTH/ETH + 廣東話分析 ---
+# --- TAB 0: 港美股熱股掃描 + 大尺寸 TradingView/Plotly + RTH/ETH + 廣東話分析 ---
 with tab0:
-    st.caption(f"{'🇭🇰 港股：追蹤 PDH/PDL ＋ 開市30分鐘 (ORH/ORL)' if market == 'HK' else '🇺🇸 美股：支援 TradingView 原生圖 ＋ RTH/ETH 自由切換'}")
+    st.caption(f"{'🇭🇰 港股：追蹤 PDH/PDL ＋ 開市30分鐘 (ORH/ORL)' if market == 'HK' else '🇺🇸 美股：大尺寸 TradingView 原生圖 ＋ RTH/ETH 自由切換'}")
     try:
         secret_gemini_key = st.secrets.get("GEMINI_API_KEY", "")
     except Exception:
@@ -942,24 +991,23 @@ with tab0:
     with st.expander("⚙️ 篩選條件、股票池 & AI 新聞翻譯設定（選填）", expanded=False):
         scan_mode = st.radio("掃描來源：", ["🚀 自動搵全市場熱股 + 核心池", "📝 只掃自訂觀察清單"], key=f"mode_{market}")
         if "自動" in scan_mode:
-            extra_input = st.text_input("額外加入代碼（逗號分隔）：", value="", placeholder="例：0700, 9988" if market == "HK" else "例：TSLA, NVDA", key=f"extra_{market}")
+            extra_input = st.text_input("額外加入代碼（逗號分隔）：", value="", placeholder="例：0700, 9988" if market == "HK" else "例：TSLA, NVDA, SNDK", key=f"extra_{market}")
             tickers_list = tuple(dict.fromkeys([normalize_ticker(t, market) for t in extra_input.replace("，", ",").split(",") if t.strip()] + list(discover_hot_tickers(market))))
         else:
             custom_str = st.text_input("自訂清單：", value=", ".join((HK_CORE_POOL if market == "HK" else US_CORE_POOL)[:14]), key=f"cust_{market}")
             tickers_list = tuple(dict.fromkeys([normalize_ticker(t, market) for t in custom_str.replace("，", ",").split(",") if t.strip()]))
 
-        fc1, fc2 = st.columns(2)
+        fc1, fc2, fc3, fc4 = st.columns(4)
         min_price = fc1.number_input(f"最低股價 ({ccy})", 0.0, value=5.0 if market == "HK" else 10.0, step=2.0, key=f"mp_{market}")
         min_atr = fc2.number_input("最低 ATR%", 0.0, value=1.8 if market == "HK" else 2.0, step=0.5, key=f"matr_{market}")
-        fc3, fc4 = st.columns(2)
-        min_dvol = fc3.number_input(f"最低日均額 (百萬{ccy})", 0.0, value=200.0 if market == "HK" else 150.0, step=50.0, key=f"mdv_{market}")
-        min_news = fc4.number_input("最少 24H 新聞數", 0, value=0 if market == "HK" else 1, step=1, key=f"mn_{market}")
+        min_dvol = fc3.number_input("最低日均額(M)", 0.0, value=200.0 if market == "HK" else 150.0, step=50.0, key=f"mdv_{market}")
+        min_news = fc4.number_input("最少 24H 新聞", 0, value=0 if market == "HK" else 1, step=1, key=f"mn_{market}")
         only_pass = st.checkbox("嚴格過濾（踢走細價妖股及冷門股）", value=True, key=f"op_{market}")
         st.divider()
         gemini_api_key = st.text_input("🤖 （可選）免費 Gemini API Key（AI 精準翻譯總結英文新聞原文）：", value=secret_gemini_key, type="password", key="gemini_api_key_input")
 
-    bar1, bar2 = st.columns([1.4, 1])
-    view_style = bar1.radio("顯示：", ["📱 手機卡片", "📊 完整表格"], horizontal=True, label_visibility="collapsed", key=f"vs_{market}")
+    bar1, bar2 = st.columns([2, 1])
+    view_style = bar1.radio("顯示：", ["📱 熱股卡片", "📊 完整表格"], horizontal=True, label_visibility="collapsed", key=f"vs_{market}")
     if bar2.button("🔄 即時重掃", use_container_width=True, type="primary", key=f"ref_{market}"):
         discover_hot_tickers.clear()
         run_smc_heat_screener.clear()
@@ -1026,31 +1074,31 @@ with tab0:
         st.caption(f"最後更新：{df_scan['最後更新'].iloc[0]}（Yahoo Finance 數據）")
 
         # ==============================================================
-        # 個股深度剖析區：方案 B (TradingView 官方圖) + 方案 A (RTH/ETH 開關)
+        # 個股大圖剖析區：全闊 680px TradingView 原圖 + RTH/ETH + 4週期分析
         # ==============================================================
         st.divider()
-        st.markdown("#### 🧠 個股 SMC 深度分析（1H / 15M / 5M / 1M ＋ 新聞解讀）")
+        st.markdown("#### 🧠 個股 SMC 深度分析（全闊大圖 ＋ 1H/15M/5M/1M ＋ 新聞解讀）")
         fmt_func = (lambda x: f"{x} {get_stock_display_name(x, market)}") if market == "HK" else (lambda x: x)
-        pc1, pc2 = st.columns([1.8, 1])
+        pc1, pc2, pc3 = st.columns([2, 1, 1.2])
         selected_ticker = pc1.selectbox("揀一隻股出完整報告：", filtered["代碼"].tolist(), format_func=fmt_func, key=f"sel_{market}")
-        selected_tf = pc2.selectbox("睇邊張圖：", ["15m", "1h", "5m", "1m"], index=0, key=f"tf_{market}")
+        selected_tf = pc2.selectbox("時間週期：", ["15m", "1h", "5m", "1m"], index=0, key=f"tf_{market}")
+        chart_height = pc3.select_slider("圖表高度 (px)", options=[540, 680, 820], value=680, key=f"ch_{market}")
 
-        # 方案 B：切換 TradingView 官方圖 vs Plotly SMC 自動畫線圖（美股預設 TradingView，港股預設 Plotly）
         default_engine_idx = 0 if market == "US" else 1
-        chart_engine = st.radio(
+        eng_c1, eng_c2 = st.columns([1.8, 1.2])
+        chart_engine = eng_c1.radio(
             "圖表引擎：",
-            ["📺 TradingView 官方原圖（同你平時一模一樣）", "📐 Plotly SMC 自動畫線圖（自動標 PDH/FVG）"],
+            ["📺 TradingView 官方大圖", "📐 Plotly SMC 自動畫線圖"],
             index=default_engine_idx,
-            horizontal=False,
+            horizontal=True,
             key=f"eng_{market}",
         )
 
-        # 方案 A：美股 RTH / ETH 開關（預設 RTH，對齊 TradingView 正股切燭時間！）
         use_eth = False
         if market == "US":
-            sess_choice = st.radio(
-                "美股時段設定（同步影響 Plotly 圖與 4 週期分析）：",
-                ["🕒 只睇正股 (RTH · 對齊 TradingView)", "🌙 包含盤前盤後 (ETH)"],
+            sess_choice = eng_c2.radio(
+                "美股時段 (Plotly/4週期分析)：",
+                ["🕒 正股 RTH", "🌙 含盤前盤後 ETH"],
                 index=0,
                 horizontal=True,
                 key="us_rth_eth_toggle",
@@ -1058,28 +1106,26 @@ with tab0:
             use_eth = "ETH" in sess_choice
 
         sel_row = df_scan[df_scan["代碼"] == selected_ticker].iloc[0]
-        extra_lvls = {
-            "pdh": float(sel_row["PDH"]),
-            "pdl": float(sel_row["PDL"]),
-            "sess_h": sel_row["SESS_H"],
-            "sess_l": sel_row["SESS_L"],
-        }
+        extra_lvls = {"pdh": float(sel_row["PDH"]), "pdl": float(sel_row["PDL"]), "sess_h": sel_row["SESS_H"], "sess_l": sel_row["SESS_L"]}
 
         with st.spinner(f"正在並行分析 {selected_ticker} 嘅 1H / 15M / 5M / 1M 結構與新聞事件..."):
             mtf_dfs = fetch_mtf_bundle(selected_ticker, market, use_eth=use_eth)
 
         if "TradingView" in chart_engine:
+            tv_opt1, tv_opt2 = st.columns(2)
+            tv_tools = tv_opt1.checkbox("顯示左側畫線工具列 (OB框/水平線/Fib)", value=True, key=f"tvt_{market}")
+            tv_light = tv_opt2.checkbox("白底 TradingView 模式（似你截圖風格）", value=False, key=f"tvl_{market}")
             if market == "HK":
-                st.caption("💡 提示：因港交所（HKEX）免費授權限制，如 TradingView 圖顯示受限，一鍵轉返「📐 Plotly SMC 自動畫線圖」即可睇齊港股 K 線。")
-            render_tradingview_widget(selected_ticker, selected_tf, market, height=440, show_side_toolbar=False)
-            if st.button("📺 全螢幕放大 TradingView（開啟左側畫線工具列）", key=f"tv_zoom_btn_{market}", use_container_width=True, type="primary"):
-                open_tv_zoom_dialog(selected_ticker, market, selected_tf)
+                st.caption("💡 提示：如港股受免費授權限制未能顯示，轉去「📐 Plotly SMC 自動畫線圖」即可。")
+            render_tradingview_widget(selected_ticker, selected_tf, market, height=chart_height, show_side_toolbar=tv_tools, theme_light=tv_light)
+            if st.button("📺 超大螢幕彈窗睇 TradingView（760px 滿屏）", key=f"tv_zoom_btn_{market}", use_container_width=True, type="primary"):
+                open_tv_zoom_dialog(selected_ticker, market, selected_tf, tv_light)
         else:
-            zm1, zm2 = st.columns([1.5, 1])
+            zm1, zm2, zm3 = st.columns([1.8, 1, 1])
             zoom_preset = zm1.radio("倍率：", ["🔍 特寫 (25支)", "📏 標準 (55支)", "🌐 全景 (110支)"], index=1, horizontal=True, label_visibility="collapsed", key=f"zp_{market}")
             bars_num = 25 if "25" in zoom_preset else (110 if "110" in zoom_preset else 55)
             focus_y = zm2.checkbox("緊貼 K 線高低", value=("25" in zoom_preset), key=f"fy_{market}")
-            show_auto_fvg = st.checkbox("圖表自動標記最新 FVG 缺口", value=True, key=f"fvg_{market}")
+            show_auto_fvg = zm3.checkbox("自動標 FVG", value=True, key=f"fvg_{market}")
 
             active_df = mtf_dfs.get(selected_tf, pd.DataFrame())
             if not active_df.empty:
@@ -1087,7 +1133,7 @@ with tab0:
                     build_live_smc_fig(
                         active_df, selected_ticker, selected_tf, market,
                         show_fvg=show_auto_fvg, unlock_zoom=unlock_zoom,
-                        bars_to_show=bars_num, height=370, focus_candles=focus_y,
+                        bars_to_show=bars_num, height=chart_height, focus_candles=focus_y,
                         use_eth=use_eth, extra_levels=extra_lvls,
                     ),
                     unlock_zoom, show_zoom_btn=False,
@@ -1149,11 +1195,13 @@ with tab0:
                 """, unsafe_allow_html=True)
 
         st.markdown("##### 📈 四大時間週期 SMC 技術分析（由大到小）")
-        for tf_k in ("1h", "15m", "5m", "1m"):
+        tf_col1, tf_col2 = st.columns(2)
+        for idx_tf, tf_k in enumerate(("1h", "15m", "5m", "1m")):
             rep = tf_reports[tf_k]
             card_cls = "tf-card-bull" if rep["bias_code"] == "bull" else ("tf-card-bear" if rep["bias_code"] == "bear" else "tf-card-neu")
             body_html = _md_to_html("<br>".join(rep["details"]) if rep["details"] else rep.get("summary", ""))
-            st.markdown(f"""
+            target_col = tf_col1 if idx_tf % 2 == 0 else tf_col2
+            target_col.markdown(f"""
             <div class="tf-card {card_cls}">
                 <div class="tf-header"><span>{rep['title']}</span><span>{rep['bias_badge']}</span></div>
                 <div style="font-size:0.77rem; color:#94A3B8; margin-bottom:6px;">定位：{rep['role']}</div>
@@ -1221,7 +1269,7 @@ with tab1:
         fig.add_annotation(x=2.4, y=108.4, text="Premium 溢價區 (>50%) 唔追高", showarrow=False, font=dict(color="#FCA5A5", size=10))
         fig.add_annotation(x=2.4, y=102.95, text="✨ OTE 黃金區 (61.8%–79%)", showarrow=False, font=dict(color="#FCD34D", size=10))
         fig.add_annotation(x=8, y=sim_price + 0.6, text=f"<b>${sim_price:.1f}</b>", showarrow=False, bgcolor="#2962FF", font=dict(color="#FFF", size=10))
-        fig.update_layout(paper_bgcolor=BG, plot_bgcolor=BG, height=300, margin=dict(l=4, r=40, t=16, b=16), xaxis=dict(visible=False, range=[0, 10], fixedrange=True), yaxis=dict(side="right", range=[99.2, 111.0], gridcolor=GRID, tickfont=dict(color="#94A3B8"), fixedrange=True), showlegend=False)
+        fig.update_layout(paper_bgcolor=BG, plot_bgcolor=BG, height=420, margin=dict(l=4, r=44, t=16, b=16), xaxis=dict(visible=False, range=[0, 10], fixedrange=True), yaxis=dict(side="right", range=[99.2, 111.0], gridcolor=GRID, tickfont=dict(color="#94A3B8"), fixedrange=True), showlegend=False)
         render_chart(fig, False, zoom_key="tab1_pd")
 
 # --- TAB 2: MTF 慢速步進教學 ---
